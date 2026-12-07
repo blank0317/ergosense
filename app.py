@@ -1,0 +1,173 @@
+import streamlit as st
+import cv2
+import numpy as np
+import pandas as pd
+from PIL import Image
+from datetime import datetime
+from pathlib import Path
+import sqlite3
+
+ROOT = Path(__file__).parent
+DB = ROOT / "ergosense_history.db"
+
+st.set_page_config(page_title="ErgoSense", page_icon="🧍", layout="wide")
+
+def init_db():
+    with sqlite3.connect(DB) as con:
+        con.execute("""CREATE TABLE IF NOT EXISTS assessments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT, filename TEXT,
+            rula INTEGER, reba INTEGER, notes TEXT)""")
+
+def save_report(filename, rula, reba, notes):
+    with sqlite3.connect(DB) as con:
+        con.execute("INSERT INTO assessments(created_at,filename,rula,reba,notes) VALUES(?,?,?,?,?)",
+                    (datetime.now().strftime("%Y-%m-%d %H:%M"), filename, rula, reba, notes))
+
+def history():
+    with sqlite3.connect(DB) as con:
+        return pd.read_sql_query("SELECT created_at AS Date, filename AS Image, rula AS RULA, reba AS REBA, notes AS Notes FROM assessments ORDER BY id DESC", con)
+
+def angle(a, b, c):
+    a, b, c = map(lambda p: np.array(p, dtype=float), (a,b,c))
+    v1, v2 = a-b, c-b
+    den = np.linalg.norm(v1)*np.linalg.norm(v2)
+    if den == 0: return None
+    return float(np.degrees(np.arccos(np.clip(np.dot(v1,v2)/den,-1,1))))
+
+def detect_pose(rgb):
+    try:
+        import mediapipe as mp
+    except ImportError:
+        return rgb, None, "MediaPipe is not installed."
+    try:
+        pose = mp.solutions.pose
+        with pose.Pose(static_image_mode=True, model_complexity=1,
+                       min_detection_confidence=0.5) as detector:
+            result = detector.process(rgb)
+        if not result.pose_landmarks:
+            return rgb, None, "No pose found. Try a clear, full-body photo with good lighting."
+        annotated = rgb.copy()
+        mp.solutions.drawing_utils.draw_landmarks(annotated, result.pose_landmarks, pose.POSE_CONNECTIONS)
+        lm = result.pose_landmarks.landmark
+        names = pose.PoseLandmark
+        h,w = rgb.shape[:2]
+        points = {}
+        for key, enum in [
+            ("shoulder", names.LEFT_SHOULDER), ("elbow", names.LEFT_ELBOW),
+            ("wrist", names.LEFT_WRIST), ("hip", names.LEFT_HIP),
+            ("knee", names.LEFT_KNEE), ("ankle", names.LEFT_ANKLE)]:
+            p = lm[enum.value]
+            points[key] = ((p.x*w, p.y*h), p.visibility)
+        return annotated, points, None
+    except Exception as e:
+        return rgb, None, f"Pose detection failed: {e}"
+
+def screening_estimates(points):
+    keys = ["shoulder","elbow","wrist","hip","knee","ankle"]
+    if not points or any(points[k][1] < 0.45 for k in keys):
+        return None
+    p = {k: points[k][0] for k in keys}
+    elbow = angle(p["shoulder"],p["elbow"],p["wrist"])
+    trunk = angle(p["shoulder"],p["hip"],p["knee"])
+    knee = angle(p["hip"],p["knee"],p["ankle"])
+    if None in (elbow,trunk,knee): return None
+    trunk_bend = abs(180-trunk)
+    elbow_dev = abs(180-elbow)
+    knee_bend = abs(180-knee)
+    # Illustrative screening heuristics only; not official RULA/REBA scoring tables.
+    rula = int(np.clip(2 + (trunk_bend>20) + (trunk_bend>45) + (elbow_dev>35) + (elbow_dev>70), 1, 7))
+    reba = int(np.clip(2 + (trunk_bend>20) + (trunk_bend>45) + (knee_bend>30) + (knee_bend>60), 1, 12))
+    return rula, reba, {"Approx. trunk bend": round(trunk_bend,1),
+                        "Elbow angle deviation": round(elbow_dev,1),
+                        "Approx. knee bend": round(knee_bend,1)}
+
+def rula_label(s):
+    return "Low" if s<=2 else "Moderate — investigate" if s<=4 else "High — changes soon" if s<=6 else "Very high — change immediately"
+
+def reba_label(s):
+    return "Negligible" if s==1 else "Low" if s<=3 else "Medium" if s<=7 else "High" if s<=10 else "Very high"
+
+init_db()
+st.markdown("""
+<style>
+.stApp{background:#F2F7F8}
+.hero{background:linear-gradient(120deg,#142B3A,#20556A);color:white;padding:28px;border-radius:20px}
+</style>
+""", unsafe_allow_html=True)
+
+with st.sidebar:
+    st.markdown("## 🧍 ErgoSense")
+    st.caption("Posture • Ergonomics • Wellbeing")
+    page = st.radio("Navigation", ["Dashboard","Assess posture","History","Ergonomic tips","About"])
+
+if page == "Dashboard":
+    st.markdown('<div class="hero"><h1>Work better. Move healthier.</h1><p>Your ergonomic posture companion.</p></div>', unsafe_allow_html=True)
+    a,b,c = st.columns(3)
+    a.metric("Assessment methods","RULA")
+    b.metric("Whole-body method","REBA")
+    c.metric("Saved reports",len(history()))
+    st.subheader("Start an assessment")
+    st.write("Upload a clear photo showing the person's posture. A full-body side or front view is helpful.")
+    st.info("This prototype offers pose visualization and simplified screening estimates, not a certified workplace assessment.")
+    st.write("Choose **Assess posture** from the sidebar to begin.")
+
+elif page == "Assess posture":
+    st.title("Posture assessment")
+    st.write("Images are processed by this app's server when hosted online. Obtain the person's permission before uploading.")
+    upload = st.file_uploader("Upload a posture image", type=["jpg","jpeg","png"])
+    notes = st.text_input("Optional task context, load, duration or discomfort")
+    if upload:
+        image = np.array(Image.open(upload).convert("RGB"))
+        annotated, points, error = detect_pose(image)
+        left,right = st.columns([1.15,1])
+        with left:
+            st.image(annotated, caption="Detected pose landmarks", use_container_width=True)
+        with right:
+            st.subheader("Screening results")
+            if error:
+                st.warning(error)
+            else:
+                scores = screening_estimates(points)
+                if scores is None:
+                    st.warning("Some required landmarks were not visible enough. Try another full-body image.")
+                else:
+                    rula,reba,angles = scores
+                    st.metric("RULA screening estimate",f"{rula}/7",rula_label(rula))
+                    st.metric("REBA screening estimate",f"{reba}/12",reba_label(reba))
+                    st.markdown("**Estimated angle indicators**")
+                    st.dataframe(pd.DataFrame([angles]),hide_index=True,use_container_width=True)
+                    st.markdown("**Suggestions**")
+                    st.write("- Keep shoulders relaxed and elbows near your body.")
+                    st.write("- Adjust work height to avoid sustained bending or reaching.")
+                    st.write("- Review load, repetition, duration and comfort as part of the assessment.")
+                    st.warning("These scores use simplified heuristics, not official RULA/REBA scoring tables. They are not a medical or regulatory determination.")
+                    if st.button("Save screening report",type="primary"):
+                        save_report(upload.name,rula,reba,notes)
+                        st.success("Report saved in this app's local database.")
+else:
+    if page == "History":
+        st.title("Assessment history")
+        df = history()
+        if df.empty:
+            st.info("No saved assessments yet.")
+        else:
+            st.dataframe(df,use_container_width=True,hide_index=True)
+            st.download_button("Download CSV",df.to_csv(index=False),"ergosense_history.csv","text/csv")
+    elif page == "Ergonomic tips":
+        st.title("Ergonomic tips")
+        tips = [
+            ("Screen at eye level","Place the top of the display near eye height."),
+            ("Support your feet","Keep feet supported on the floor or a footrest."),
+            ("Relax your shoulders","Keep elbows near your sides and avoid long reaches."),
+            ("Move regularly","Change position and take short movement breaks."),
+            ("Fit the workstation to you","Adjust chair, desk, tools and monitor to suit the task.")
+        ]
+        for title,body in tips:
+            with st.container(border=True):
+                st.subheader(title)
+                st.write(body)
+    else:
+        st.title("About ErgoSense")
+        st.write("A Python prototype for visualizing body pose and supporting ergonomic posture screening.")
+        st.write("Technology: Streamlit, OpenCV, MediaPipe, NumPy, pandas and SQLite.")
+        st.warning("Image-derived angles cannot capture every factor needed for official RULA/REBA scoring. A trained assessor must verify ergonomic decisions.")
