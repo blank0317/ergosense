@@ -33,7 +33,9 @@ def save_report(filename, rula, reba, notes):
     with sqlite3.connect(DB) as con:
         con.execute("INSERT INTO assessments(created_at,filename,rula,reba,notes) VALUES(?,?,?,?,?)",
                     (datetime.now().strftime("%Y-%m-%d %H:%M"), filename, rula, reba, notes))
-
+def clear_history():
+    with sqlite3.connect(DB) as con:
+        con.execute("DELETE FROM assessments")
 def history():
     with sqlite3.connect(DB) as con:
         return pd.read_sql_query("SELECT created_at AS Date, filename AS Image, rula AS RULA, reba AS REBA, notes AS Notes FROM assessments ORDER BY id DESC", con)
@@ -360,6 +362,17 @@ elif page == "Assess posture":
 else:
     if page == "History":
         st.title("Assessment history")
+            confirm_delete = st.checkbox(
+        "I want to delete all saved screenings"
+    )
+
+    if st.button("Clear Saved Screenings", type="secondary"):
+        if confirm_delete:
+            clear_history()
+            st.success("All saved screenings have been deleted.")
+            st.rerun()
+        else:
+            st.warning("Please confirm before deleting.")
         df = history()
         if df.empty:
             st.info("No saved assessments yet.")
