@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 from pathlib import Path
 import sqlite3
-
+from PIL import Image
 try:
     import mediapipe as mp
     MEDIAPIPE_AVAILABLE = True
