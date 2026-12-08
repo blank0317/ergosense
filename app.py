@@ -263,13 +263,13 @@ elif page == "Assess posture":
     upload = st.file_uploader("Upload a posture image", type=["jpg","jpeg","png"])
     notes = st.text_input("Optional task context, load, duration or discomfort")
     
-    if upload:
+        if upload:
         image = np.array(Image.open(upload).convert("RGB"))
         annotated, points, error = detect_pose(image)
 
         left, right = st.columns([1.15, 1])
 
-       with left:
+        with left:
             st.image(
                 image,
                 caption="Original uploaded posture image",
