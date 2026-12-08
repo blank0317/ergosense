@@ -42,37 +42,129 @@ def angle(a, b, c):
     if den == 0: return None
     return float(np.degrees(np.arccos(np.clip(np.dot(v1,v2)/den,-1,1))))
 
-def detect_pose(rgb):
-    try:
-        import mediapipe as mp
-    except ImportError:
-        return rgb, None, "MediaPipe is not installed."
-    try:
-        pose = mp.solutions.pose
-        with pose.Pose(static_image_mode=True, model_complexity=1,
-                       min_detection_confidence=0.5) as detector:
-            result = detector.process(rgb)
-        if not result.pose_landmarks:
-            return rgb, None, "No pose found. Try a clear, full-body photo with good lighting."
-        annotated = rgb.copy()
-        mp.solutions.drawing_utils.draw_landmarks(annotated, result.pose_landmarks, pose.POSE_CONNECTIONS)
-        lm = result.pose_landmarks.landmark
-        names = pose.PoseLandmark
-        h,w = rgb.shape[:2]
-        points = {}
-        for key, enum in [
-            ("shoulder", names.LEFT_SHOULDER), ("elbow", names.LEFT_ELBOW),
-            ("wrist", names.LEFT_WRIST), ("hip", names.LEFT_HIP),
-            ("knee", names.LEFT_KNEE), ("ankle", names.LEFT_ANKLE)]:
-            p = lm[enum.value]
-            points[key] = ((p.x*w, p.y*h), p.visibility)
-        return annotated, points, None
-    except Exception as e:
-        return rgb, None, f"Pose detection failed: {e}"
 
 def screening_estimates(points):
     keys = ["shoulder","elbow","wrist","hip","knee","ankle"]
-    if not points or any(points[k][1] < 0.45 for k in keys):
+    if not points or any(points[k][1] < 
+def detect_pose(rgb):
+    try:
+        import mediapipe as mp
+    except Exception as e:
+        return rgb, None, f"MediaPipe import failed: {e}"
+
+    try:
+        pose = mp.solutions.pose
+
+        with pose.Pose(
+            static_image_mode=True,
+            model_complexity=2,
+            min_detection_confidence=0.4
+        ) as detector:
+
+            result = detector.process(rgb)
+
+        if not result.pose_landmarks:
+            return rgb, None, (
+                "No pose detected. Try a clear, well-lit, "
+                "full-body side-view image."
+            )
+
+        annotated = rgb.copy()
+
+        mp.solutions.drawing_utils.draw_landmarks(
+            annotated,
+            result.pose_landmarks,
+            pose.POSE_CONNECTIONS
+        )
+
+        lm = result.pose_landmarks.landmark
+        names = pose.PoseLandmark
+
+        h, w = rgb.shape[:2]
+
+        # Check both sides of the body
+        body_parts = [
+            "shoulder",
+            "elbow",
+            "wrist",
+            "hip",
+            "knee",
+            "ankle"
+        ]
+
+        left_ids = [
+            names.LEFT_SHOULDER,
+            names.LEFT_ELBOW,
+            names.LEFT_WRIST,
+            names.LEFT_HIP,
+            names.LEFT_KNEE,
+            names.LEFT_ANKLE
+        ]
+
+        right_ids = [
+            names.RIGHT_SHOULDER,
+            names.RIGHT_ELBOW,
+            names.RIGHT_WRIST,
+            names.RIGHT_HIP,
+            names.RIGHT_KNEE,
+            names.RIGHT_ANKLE
+        ]
+
+        # Calculate average visibility for each side
+        left_visibility = [
+            lm[i.value].visibility for i in left_ids
+        ]
+
+        right_visibility = [
+            lm[i.value].visibility for i in right_ids
+        ]
+
+        left_score = sum(left_visibility) / len(left_visibility)
+        right_score = sum(right_visibility) / len(right_visibility)
+
+        # Select the side with better visibility
+        if left_score >= right_score:
+            selected_ids = left_ids
+            selected_side = "left"
+            selected_visibility = left_visibility
+        else:
+            selected_ids = right_ids
+            selected_side = "right"
+            selected_visibility = right_visibility
+
+        points = {}
+        missing = []
+
+        # Extract coordinates and check visibility
+        for key, landmark_id, visibility in zip(
+            body_parts,
+            selected_ids,
+            selected_visibility
+        ):
+
+            p = lm[landmark_id.value]
+
+            points[key] = (
+                (p.x * w, p.y * h),
+                visibility
+            )
+
+            if visibility < 0.35:
+                missing.append(key)
+
+        # Do not calculate scores from unreliable landmarks
+        if missing:
+            return annotated, None, (
+                f"Some landmarks on the {selected_side} side "
+                f"were not visible enough: {', '.join(missing)}. "
+                "Try a clearer side-view image."
+            )
+
+        return annotated, points, None
+
+    except Exception as e:
+        return rgb, None, f"Pose detection failed: {e}"
+0.45 for k in keys):
         return None
     p = {k: points[k][0] for k in keys}
     elbow = angle(p["shoulder"],p["elbow"],p["wrist"])
