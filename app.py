@@ -45,7 +45,8 @@ def angle(a, b, c):
 
 def screening_estimates(points):
     keys = ["shoulder","elbow","wrist","hip","knee","ankle"]
-    if not points or any(points[k][1] < 
+   if not points or any(points[k][1] < 0.35 for k in keys):
+    return None, "Required body landmarks are not visible enough."
 def detect_pose(rgb):
     try:
         import mediapipe as mp
