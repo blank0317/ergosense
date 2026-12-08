@@ -10,7 +10,7 @@ try:
     st.success(f"MediaPipe imported successfully: {mp.__version__}")
 except Exception as e:
     st.error(f"MediaPipe import failed: {type(e).__name__}: {e}")
-    st.exception(e)import streamlit as st
+    st.exception(e)
 ROOT = Path(__file__).parent
 DB = ROOT / "ergosense_history.db"
 
