@@ -43,6 +43,7 @@ def angle(a, b, c):
     return float(np.degrees(np.arccos(np.clip(np.dot(v1,v2)/den,-1,1))))
 
 
+
 def screening_estimates(points):
     keys = ["shoulder", "elbow", "wrist", "hip", "knee", "ankle"]
 
@@ -55,6 +56,41 @@ def screening_estimates(points):
 
         if points[key][1] < 0.35:
             return None, f"{key.capitalize()} landmark is not visible enough."
+
+    p = {k: points[k][0] for k in keys}
+
+    elbow = angle(p["shoulder"], p["elbow"], p["wrist"])
+    trunk = angle(p["shoulder"], p["hip"], p["knee"])
+    knee = angle(p["hip"], p["knee"], p["ankle"])
+
+    if None in (elbow, trunk, knee):
+        return None, "Could not calculate posture angles."
+
+    trunk_bend = abs(180 - trunk)
+    elbow_dev = abs(180 - elbow)
+    knee_bend = abs(180 - knee)
+
+    # Preliminary screening estimates
+    rula_estimate = (
+        2 if elbow_dev > 45 else 1
+    ) + (
+        2 if trunk_bend > 20 else 1
+    )
+
+    reba_estimate = (
+        2 if trunk_bend > 20 else 1
+    ) + (
+        2 if knee_bend > 30 else 1
+    )
+
+    return {
+        "elbow_angle": round(elbow, 2),
+        "trunk_angle": round(trunk, 2),
+        "knee_angle": round(knee, 2),
+        "RULA_screening_estimate": rula_estimate,
+        "REBA_screening_estimate": reba_estimate
+    }, None
+
 
 def detect_pose(rgb):
     try:
