@@ -359,10 +359,10 @@ elif page == "Assess posture":
                     if st.button("Save screening report", type="primary"):
                         save_report(upload.name, rula, reba, notes)
                         st.success("Report saved in this app's local database.")
-else:
-    if page == "History":
-        st.title("Assessment history")
-            confirm_delete = st.checkbox(
+elif page == "History":
+    st.header("Assessment History")
+
+    confirm_delete = st.checkbox(
         "I want to delete all saved screenings"
     )
 
@@ -373,12 +373,19 @@ else:
             st.rerun()
         else:
             st.warning("Please confirm before deleting.")
-        df = history()
-        if df.empty:
-            st.info("No saved assessments yet.")
-        else:
-            st.dataframe(df,use_container_width=True,hide_index=True)
+
+    records = history()
+
+    if records.empty:
+        st.info("No saved screenings found.")
+    else:
+        st.dataframe(
+            records,
+            hide_index=True,
+            use_container_width=True
             st.download_button("Download CSV",df.to_csv(index=False),"ergosense_history.csv","text/csv")
+        )
+           
     elif page == "Ergonomic tips":
         st.title("Ergonomic tips")
         tips = [
