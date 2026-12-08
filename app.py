@@ -270,40 +270,48 @@ elif page == "Assess posture":
     notes = st.text_area("Additional notes (optional)")
 
     if upload:
-       image_buffer = BytesIO()
-       Image.fromarray(image).save(image_buffer, format="PNG")
-       image_bytes = image_buffer.getvalue()
+        image = np.array(Image.open(upload).convert("RGB"))
 
-       image_base64 = base64.b64encode(image_bytes).decode("utf-8")
+        # Convert image to PNG bytes
+        image_buffer = BytesIO()
+        Image.fromarray(image).save(image_buffer, format="PNG")
+        image_bytes = image_buffer.getvalue()
+
+        # Encode image for display
+        image_base64 = base64.b64encode(image_bytes).decode("utf-8")
+
+        # Detect posture
         annotated, points, error = detect_pose(image)
 
         left, right = st.columns([1.15, 1])
 
         with left:
-             st.markdown("**Original uploaded posture image**")
+            st.markdown("**Original uploaded posture image**")
 
-             st.markdown(
-        f"""
-        <div style="width:100%; text-align:center;">
-            <img
-                src="data:image/png;base64,{image_base64}"
-                style="max-width:100%; height:auto; border-radius:10px;"
-            >
-        </div>
-        """,
-        unsafe_allow_html=True
-                        )
+            st.markdown(
+                f"""
+                <div style="width:100%; text-align:center;">
+                    <img
+                        src="data:image/png;base64,{image_base64}"
+                        style="max-width:100%; height:auto; border-radius:10px;"
+                    >
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
 
         with right:
             st.subheader("Screening results")
 
             if error:
                 st.warning(error)
+
             else:
                 scores, score_error = screening_estimates(points)
 
                 if score_error:
                     st.warning(score_error)
+
                 else:
                     rula = scores["RULA_screening_estimate"]
                     reba = scores["REBA_screening_estimate"]
@@ -314,10 +322,20 @@ elif page == "Assess posture":
                         "Knee": scores["knee_angle"]
                     }
 
-                    st.metric("RULA screening estimate", f"{rula}/7", rula_label(rula))
-                    st.metric("REBA screening estimate", f"{reba}/12", reba_label(reba))
+                    st.metric(
+                        "RULA screening estimate",
+                        f"{rula}/7",
+                        rula_label(rula)
+                    )
+
+                    st.metric(
+                        "REBA screening estimate",
+                        f"{reba}/12",
+                        reba_label(reba)
+                    )
 
                     st.markdown("**Estimated angle indicators**")
+
                     st.dataframe(
                         pd.DataFrame([angles]),
                         hide_index=True,
@@ -330,14 +348,14 @@ elif page == "Assess posture":
                     st.write("- Review load, repetition, duration and comfort as part of the assessment.")
 
                     st.warning(
-                        "These scores use simplified heuristics, not official RULA/REBA "
-                        "scoring tables. They are not a medical or regulatory determination."
+                        "These scores use simplified heuristics, not official "
+                        "RULA/REBA scoring tables. They are not a medical or "
+                        "regulatory determination."
                     )
 
                     if st.button("Save screening report", type="primary"):
                         save_report(upload.name, rula, reba, notes)
                         st.success("Report saved in this app's local database.")
-
 else:
     if page == "History":
         st.title("Assessment history")
