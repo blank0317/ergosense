@@ -398,7 +398,7 @@ elif page == "Ergonomic tips":
             with st.container(border=True):
                 st.subheader(title)
                 st.write(body)
-    else:
+else:
         st.title("About ErgoSense")
         st.write("A Python prototype for visualizing body pose and supporting ergonomic posture screening.")
         st.write("Technology: Streamlit, OpenCV, MediaPipe, NumPy, pandas and SQLite.")
