@@ -269,6 +269,18 @@ elif page == "Assess posture":
 
     if upload:
         image = np.array(Image.open(upload).convert("RGB"))
+        st.write("Image shape:", image.shape)
+        st.write("Image data type:", image.dtype)
+        st.write("Image minimum value:", image.min())
+        st.write("Image maximum value:", image.max())
+
+        st.subheader("Image display test")
+
+        st.image(
+            upload.getvalue(),
+            caption="Uploaded image test",
+            use_container_width=True
+        )
         annotated, points, error = detect_pose(image)
 
         left, right = st.columns([1.15, 1])
