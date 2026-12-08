@@ -1,16 +1,20 @@
-
+import streamlit as st
 import numpy as np
 import pandas as pd
-from PIL import Image
-from datetime import datetime
 from pathlib import Path
 import sqlite3
+
 try:
     import mediapipe as mp
-    st.success(f"MediaPipe imported successfully: {mp.__version__}")
+    MEDIAPIPE_AVAILABLE = True
 except Exception as e:
-    st.error(f"MediaPipe import failed: {type(e).__name__}: {e}")
-    st.exception(e)
+    MEDIAPIPE_AVAILABLE = False
+    MEDIAPIPE_ERROR = str(e)
+
+if MEDIAPIPE_AVAILABLE:
+    st.success(f"MediaPipe loaded: {mp.__version__}")
+else:
+    st.error(f"MediaPipe import failed: {MEDIAPIPE_ERROR}")
 ROOT = Path(__file__).parent
 DB = ROOT / "ergosense_history.db"
 
