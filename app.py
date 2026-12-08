@@ -5,6 +5,7 @@ from pathlib import Path
 import sqlite3
 from PIL import Image
 from io import BytesIO
+import base64
 try:
     import mediapipe as mp
     MEDIAPIPE_AVAILABLE = True
@@ -269,28 +270,29 @@ elif page == "Assess posture":
     notes = st.text_area("Additional notes (optional)")
 
     if upload:
-        image = np.array(Image.open(upload).convert("RGB"))
-        image_buffer = BytesIO()
-        Image.fromarray(image).save(image_buffer, format="PNG")
-        image_bytes = image_buffer.getvalue()
-        
+       image_buffer = BytesIO()
+       Image.fromarray(image).save(image_buffer, format="PNG")
+       image_bytes = image_buffer.getvalue()
 
-        st.image(
-            upload.getvalue(),
-            caption="Uploaded image test",
-            use_container_width=True
-        )
+       image_base64 = base64.b64encode(image_bytes).decode("utf-8")
         annotated, points, error = detect_pose(image)
 
         left, right = st.columns([1.15, 1])
 
         with left:
-            st.image(
-                image_bytes,
-                caption="Original uploaded posture image",
-                output_format="PNG",
-                use_container_width=True
-            )
+             st.markdown("**Original uploaded posture image**")
+
+             st.markdown(
+        f"""
+        <div style="width:100%; text-align:center;">
+            <img
+                src="data:image/png;base64,{image_base64}"
+                style="max-width:100%; height:auto; border-radius:10px;"
+            >
+        </div>
+        """,
+        unsafe_allow_html=True
+                        )
 
         with right:
             st.subheader("Screening results")
