@@ -65,13 +65,12 @@ def detect_pose(rgb):
     try:
         pose = mp.solutions.pose
 
-       with pose.Pose(
-    static_image_mode=True,
-    model_complexity=1,
-    min_detection_confidence=0.4,
-    enable_segmentation=False
-) as detector:
-
+        with pose.Pose(
+            static_image_mode=True,
+            model_complexity=1,
+            min_detection_confidence=0.4,
+            enable_segmentation=False
+        ) as detector:
             result = detector.process(rgb)
 
         if not result.pose_landmarks:
