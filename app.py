@@ -385,7 +385,7 @@ elif page == "History":
             use_container_width=True
         )
            
-    elif page == "Ergonomic tips":
+elif page == "Ergonomic tips":
         st.title("Ergonomic tips")
         tips = [
             ("Screen at eye level","Place the top of the display near eye height."),
