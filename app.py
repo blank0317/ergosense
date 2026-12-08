@@ -4,6 +4,7 @@ import pandas as pd
 from pathlib import Path
 import sqlite3
 from PIL import Image
+from io import BytesIO
 try:
     import mediapipe as mp
     MEDIAPIPE_AVAILABLE = True
