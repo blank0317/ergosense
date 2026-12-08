@@ -269,12 +269,10 @@ elif page == "Assess posture":
 
     if upload:
         image = np.array(Image.open(upload).convert("RGB"))
-        st.write("Image shape:", image.shape)
-        st.write("Image data type:", image.dtype)
-        st.write("Image minimum value:", image.min())
-        st.write("Image maximum value:", image.max())
-
-        st.subheader("Image display test")
+        image_buffer = BytesIO()
+        Image.fromarray(image).save(image_buffer, format="PNG")
+        image_bytes = image_buffer.getvalue()
+        
 
         st.image(
             upload.getvalue(),
@@ -287,8 +285,9 @@ elif page == "Assess posture":
 
         with left:
             st.image(
-                upload.getvalue(),
+                image_bytes,
                 caption="Original uploaded posture image",
+                output_format="PNG",
                 use_container_width=True
             )
 
