@@ -174,7 +174,7 @@ def detect_pose(rgb):
 
     except Exception as e:
         return rgb, None, f"Pose detection failed: {e}"
-0.45 for k in keys):
+
         return None
     p = {k: points[k][0] for k in keys}
     elbow = angle(p["shoulder"],p["elbow"],p["wrist"])
