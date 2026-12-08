@@ -275,9 +275,8 @@ elif page == "Assess posture":
 
         with left:
             st.image(
-                image,
+                upload.getvalue(),
                 caption="Original uploaded posture image",
-                channels="RGB",
                 use_container_width=True
             )
 
