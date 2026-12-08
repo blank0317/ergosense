@@ -258,12 +258,16 @@ if page == "Dashboard":
     st.write("Choose **Assess posture** from the sidebar to begin.")
 
 elif page == "Assess posture":
-    st.title("Posture assessment")
-    st.write("Images are processed by this app's server when hosted online. Obtain the person's permission before uploading.")
-    upload = st.file_uploader("Upload a posture image", type=["jpg","jpeg","png"])
-    notes = st.text_input("Optional task context, load, duration or discomfort")
-    
-        if upload:
+    st.header("Assess your posture")
+
+    upload = st.file_uploader(
+        "Upload a full-body posture image",
+        type=["jpg", "jpeg", "png"]
+    )
+
+    notes = st.text_area("Additional notes (optional)")
+
+    if upload:
         image = np.array(Image.open(upload).convert("RGB"))
         annotated, points, error = detect_pose(image)
 
@@ -301,14 +305,21 @@ elif page == "Assess posture":
                     st.metric("REBA screening estimate", f"{reba}/12", reba_label(reba))
 
                     st.markdown("**Estimated angle indicators**")
-                    st.dataframe(pd.DataFrame([angles]), hide_index=True, use_container_width=True)
+                    st.dataframe(
+                        pd.DataFrame([angles]),
+                        hide_index=True,
+                        use_container_width=True
+                    )
 
                     st.markdown("**Suggestions**")
                     st.write("- Keep shoulders relaxed and elbows near your body.")
                     st.write("- Adjust work height to avoid sustained bending or reaching.")
                     st.write("- Review load, repetition, duration and comfort as part of the assessment.")
 
-                    st.warning("These scores use simplified heuristics, not official RULA/REBA scoring tables. They are not a medical or regulatory determination.")
+                    st.warning(
+                        "These scores use simplified heuristics, not official RULA/REBA "
+                        "scoring tables. They are not a medical or regulatory determination."
+                    )
 
                     if st.button("Save screening report", type="primary"):
                         save_report(upload.name, rula, reba, notes)
