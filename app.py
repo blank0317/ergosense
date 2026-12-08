@@ -383,7 +383,6 @@ elif page == "History":
             records,
             hide_index=True,
             use_container_width=True
-            st.download_button("Download CSV",df.to_csv(index=False),"ergosense_history.csv","text/csv")
         )
            
     elif page == "Ergonomic tips":
