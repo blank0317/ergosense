@@ -269,13 +269,13 @@ elif page == "Assess posture":
 
         left, right = st.columns([1.15, 1])
 
-        with left:
-    st.image(
-    image,
-    caption="Original uploaded posture image",
-    channels="RGB",
-    use_container_width=True
-)
+               with left:
+            st.image(
+                image,
+                caption="Original uploaded posture image",
+                channels="RGB",
+                use_container_width=True
+            )
 
         with right:
             st.subheader("Screening results")
