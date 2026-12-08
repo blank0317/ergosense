@@ -270,7 +270,11 @@ elif page == "Assess posture":
         left, right = st.columns([1.15, 1])
 
         with left:
-            st.image(annotated, caption="Detected pose landmarks", use_container_width=True)
+           st.image(
+    Image.fromarray(annotated.astype("uint8")),
+    caption="Detected pose landmarks",
+    use_container_width=True
+)
 
         with right:
             st.subheader("Screening results")
