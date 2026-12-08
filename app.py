@@ -269,7 +269,7 @@ elif page == "Assess posture":
 
         left, right = st.columns([1.15, 1])
 
-               with left:
+       with left:
             st.image(
                 image,
                 caption="Original uploaded posture image",
